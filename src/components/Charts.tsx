@@ -13,7 +13,7 @@ export const MonthlySalesChart: React.FC<{ data: MonthlyPoint[] }> = ({ data }) 
 
   if (data.length === 0) {
     return (
-      <div className="h-60 flex items-center justify-center text-sm text-[#6E6566]">
+      <div className="h-60 flex items-center justify-center text-sm text-slate-500">
         No sales data recorded yet.
       </div>
     );
@@ -21,7 +21,7 @@ export const MonthlySalesChart: React.FC<{ data: MonthlyPoint[] }> = ({ data }) 
 
   return (
     <div className="space-y-3">
-      <div className="relative h-56 flex items-end gap-3 pt-8 pb-2 border-b border-[#E5D9C8]">
+      <div className="relative h-56 flex items-end gap-3 pt-8 pb-2 border-b border-slate-200">
         {data.map((point, idx) => {
           const heightPct = Math.max(6, Math.round((point.revenue / maxVal) * 100));
           const isHovered = hoveredIdx === idx;
@@ -33,17 +33,17 @@ export const MonthlySalesChart: React.FC<{ data: MonthlyPoint[] }> = ({ data }) 
               className="relative flex-1 h-full flex flex-col items-center justify-end group"
             >
               {isHovered && (
-                <div className="absolute -top-2 z-10 px-2.5 py-1.5 rounded-lg bg-[#232023] text-[#FAF7F2] text-xs whitespace-nowrap shadow-sm pointer-events-none">
-                  <div className="font-medium">{point.label}</div>
+                <div className="absolute -top-2 z-10 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-white text-xs whitespace-nowrap shadow-md pointer-events-none">
+                  <div className="font-semibold">{point.label}</div>
                   <div className="font-mono tabular-nums">
-                    {formatCurrency(point.revenue)} · {point.orders} orders
+                    {formatCurrency(point.revenue)} · {point.orders} tx
                   </div>
                 </div>
               )}
               <div
                 style={{ height: `${heightPct}%` }}
                 className={`w-full max-w-[44px] rounded-t-md transition-colors duration-150 ${
-                  isHovered ? 'bg-[#9E6367]' : 'bg-[#C48B8E]'
+                  isHovered ? 'bg-orange-600' : 'bg-indigo-500'
                 }`}
               />
             </div>
@@ -52,7 +52,7 @@ export const MonthlySalesChart: React.FC<{ data: MonthlyPoint[] }> = ({ data }) 
       </div>
       <div className="flex items-center gap-3">
         {data.map((point) => (
-          <div key={point.label} className="flex-1 text-center text-xs text-[#6E6566] truncate">
+          <div key={point.label} className="flex-1 text-center text-xs text-slate-500 truncate">
             {point.label}
           </div>
         ))}
@@ -73,7 +73,7 @@ export const OrderStatusChart: React.FC<{ segments: StatusSegment[]; total: numb
 }) => {
   if (total === 0) {
     return (
-      <div className="h-56 flex items-center justify-center text-sm text-[#6E6566]">
+      <div className="h-56 flex items-center justify-center text-sm text-slate-500">
         No orders available for status distribution.
       </div>
     );
@@ -87,14 +87,7 @@ export const OrderStatusChart: React.FC<{ segments: StatusSegment[]; total: numb
     <div className="flex flex-col sm:flex-row items-center gap-6">
       <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
         <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90">
-          <circle
-            cx="80"
-            cy="80"
-            r={radius}
-            fill="none"
-            stroke="#EFE7DC"
-            strokeWidth="18"
-          />
+          <circle cx="80" cy="80" r={radius} fill="none" stroke="#E2E8F0" strokeWidth="18" />
           {segments
             .filter((s) => s.count > 0)
             .map((seg) => {
@@ -118,10 +111,8 @@ export const OrderStatusChart: React.FC<{ segments: StatusSegment[]; total: numb
             })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-2xl font-display font-semibold tabular-nums text-[#232023]">
-            {total}
-          </span>
-          <span className="text-xs text-[#6E6566]">Orders</span>
+          <span className="text-2xl font-bold tabular-nums text-slate-900">{total}</span>
+          <span className="text-xs text-slate-500">Orders</span>
         </div>
       </div>
 
@@ -135,9 +126,9 @@ export const OrderStatusChart: React.FC<{ segments: StatusSegment[]; total: numb
                   className="w-2.5 h-2.5 rounded-sm shrink-0"
                   style={{ backgroundColor: seg.color }}
                 />
-                <span className="text-[#232023] truncate">{seg.label}</span>
+                <span className="text-slate-700 truncate">{seg.label}</span>
               </div>
-              <span className="font-mono tabular-nums text-[#6E6566] shrink-0">
+              <span className="font-mono tabular-nums text-slate-500 shrink-0">
                 {seg.count} ({pct}%)
               </span>
             </div>
@@ -158,7 +149,7 @@ export const CategoryDistributionChart: React.FC<{ items: CategoryBarItem[] }> =
   const maxCount = Math.max(1, ...items.map((i) => i.count));
   if (items.length === 0) {
     return (
-      <div className="py-8 text-center text-sm text-[#6E6566]">
+      <div className="py-8 text-center text-sm text-slate-500">
         No garment category data available yet.
       </div>
     );
@@ -170,15 +161,15 @@ export const CategoryDistributionChart: React.FC<{ items: CategoryBarItem[] }> =
         return (
           <div key={item.category} className="space-y-1">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#232023]">{item.category}</span>
-              <span className="font-mono tabular-nums text-[#6E6566]">
+              <span className="font-medium text-slate-800">{item.category}</span>
+              <span className="font-mono tabular-nums text-slate-500">
                 {item.count} orders · {formatCurrency(item.revenue)}
               </span>
             </div>
-            <div className="h-2 w-full bg-[#EFE7DC] rounded-full overflow-hidden">
+            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
               <div
                 style={{ width: `${widthPct}%` }}
-                className="h-full bg-[#B67B7E] rounded-full transition-all duration-200"
+                className="h-full bg-orange-600 rounded-full transition-all duration-200"
               />
             </div>
           </div>

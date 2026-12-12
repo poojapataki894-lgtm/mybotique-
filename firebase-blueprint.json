@@ -36,20 +36,18 @@
     },
     "Order": {
       "title": "Order",
-      "description": "Bespoke garment order with pricing, timeline, and stitching stage.",
+      "description": "Custom stitching or ready-made garment order with design specs and pricing.",
       "type": "object",
       "properties": {
         "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "orderType": { "type": "string", "maxLength": 40 },
         "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "customerUid": { "type": "string", "maxLength": 128 },
         "customerEmail": { "type": "string", "maxLength": 160 },
         "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "customerContact": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "garmentCategory": {
-          "type": "string",
-          "enum": ["Dresses", "Kurtis", "Sarees", "Blouses", "Shirts", "Trousers", "Skirts", "Suits", "Custom outfits"]
-        },
+        "garmentCategory": { "type": "string", "enum": ["Dresses", "Kurtis", "Sarees", "Blouses", "Shirts", "Trousers", "Skirts", "Suits", "Custom outfits"] },
         "description": { "type": "string", "maxLength": 1200 },
         "fabricId": { "type": "string", "maxLength": 128 },
         "fabricName": { "type": "string", "maxLength": 120 },
@@ -60,295 +58,173 @@
         "totalAmount": { "type": "number" },
         "amountPaid": { "type": "number" },
         "remainingBalance": { "type": "number" },
-        "status": {
-          "type": "string",
-          "enum": [
-            "Order Received",
-            "Fabric Selected",
-            "Cutting",
-            "Stitching",
-            "Trial",
-            "Alteration",
-            "Ready for Delivery",
-            "Delivered"
-          ]
-        },
+        "status": { "type": "string", "enum": ["Order Received", "Fabric Selected", "Cutting", "Stitching", "Trial", "Alteration", "Ready for Delivery", "Delivered"] },
         "assignedTailor": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 120 },
         "notes": { "type": "string", "maxLength": 1000 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "orderId",
-        "orderNumber",
-        "customerId",
-        "customerName",
-        "customerContact",
-        "garmentCategory",
-        "quantity",
-        "orderDate",
-        "deliveryDate",
-        "totalAmount",
-        "amountPaid",
-        "remainingBalance",
-        "status",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["orderId", "orderNumber", "customerId", "customerName", "customerContact", "garmentCategory", "quantity", "orderDate", "deliveryDate", "totalAmount", "amountPaid", "remainingBalance", "status", "createdAt", "updatedAt"]
     },
     "Measurement": {
       "title": "Measurement",
-      "description": "Body measurements in centimetres linked to a customer.",
+      "description": "Customer body measurements and garment styling specifications in centimetres.",
       "type": "object",
       "properties": {
         "measurementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "customerUid": { "type": "string", "maxLength": 128 },
-        "customerEmail": { "type": "string", "maxLength": 160 },
         "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "label": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "unit": { "type": "string", "enum": ["cm"] },
-        "shoulder": { "type": "number" },
-        "bust": { "type": "number" },
-        "waist": { "type": "number" },
-        "hip": { "type": "number" },
-        "sleeveLength": { "type": "number" },
-        "armhole": { "type": "number" },
-        "neck": { "type": "number" },
-        "shirtLength": { "type": "number" },
-        "trouserLength": { "type": "number" },
-        "inseam": { "type": "number" },
-        "thigh": { "type": "number" },
-        "knee": { "type": "number" },
-        "ankle": { "type": "number" },
-        "notes": { "type": "string", "maxLength": 800 },
-        "recordedBy": { "type": "string", "maxLength": 120 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "unit": { "type": "string", "enum": ["cm"] }
       },
       "required": ["measurementId", "customerId", "customerName", "label", "unit", "createdAt", "updatedAt"]
     },
     "Fabric": {
       "title": "Fabric",
-      "description": "Textile stock item with minimum stock threshold and supplier info.",
+      "description": "Textile stock item.",
       "type": "object",
       "properties": {
         "fabricId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "fabricCode": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "category": {
-          "type": "string",
-          "enum": ["Cotton", "Silk", "Georgette", "Chiffon", "Linen", "Velvet", "Denim", "Polyester", "Other"]
-        },
-        "color": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "materialType": { "type": "string", "maxLength": 80 },
-        "availableQuantity": { "type": "number" },
-        "unit": { "type": "string", "maxLength": 24 },
-        "purchasePrice": { "type": "number" },
-        "supplierName": { "type": "string", "maxLength": 120 },
-        "minStockLevel": { "type": "number" },
-        "imageUrl": { "type": "string", "maxLength": 500 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 }
       },
-      "required": [
-        "fabricId",
-        "fabricCode",
-        "name",
-        "category",
-        "color",
-        "availableQuantity",
-        "unit",
-        "purchasePrice",
-        "minStockLevel",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["fabricId", "fabricCode", "name", "category", "color", "availableQuantity", "unit", "purchasePrice", "minStockLevel", "createdAt", "updatedAt"]
+    },
+    "ReadyMadeProduct": {
+      "title": "ReadyMadeProduct",
+      "description": "Ready-made garment SKU for POS retail.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "price": { "type": "number" },
+        "stock": { "type": "number" }
+      },
+      "required": ["productId", "sku", "name", "category", "size", "color", "price", "stock", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Textile and trim supplier.",
+      "type": "object",
+      "properties": {
+        "supplierId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 3, "maxLength": 32 }
+      },
+      "required": ["supplierId", "name", "phone", "createdAt", "updatedAt"]
+    },
+    "PurchaseRecord": {
+      "title": "PurchaseRecord",
+      "description": "Supplier purchase log.",
+      "type": "object",
+      "properties": {
+        "purchaseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "purchaseNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "totalCost": { "type": "number" }
+      },
+      "required": ["purchaseId", "purchaseNumber", "supplierId", "supplierName", "itemType", "itemName", "quantity", "unit", "unitCost", "totalCost", "purchaseDate", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "SaleTransaction": {
+      "title": "SaleTransaction",
+      "description": "POS or Invoice sale record.",
+      "type": "object",
+      "properties": {
+        "saleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "saleNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "totalAmount": { "type": "number" }
+      },
+      "required": ["saleId", "saleNumber", "source", "customerId", "customerName", "itemsSummary", "subtotal", "discount", "totalAmount", "paymentMethod", "saleDate", "createdAt"]
+    },
+    "ExpenseRecord": {
+      "title": "ExpenseRecord",
+      "description": "Boutique operating expense.",
+      "type": "object",
+      "properties": {
+        "expenseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "expenseNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "amount": { "type": "number" }
+      },
+      "required": ["expenseId", "expenseNumber", "category", "description", "amount", "expenseDate", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "StaffUser": {
+      "title": "StaffUser",
+      "description": "Boutique staff member record.",
+      "type": "object",
+      "properties": {
+        "staffId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "roleName": { "type": "string", "enum": ["Admin", "Manager", "Tailor", "Sales Staff"] }
+      },
+      "required": ["staffId", "name", "email", "roleName", "status", "createdAt", "updatedAt"]
+    },
+    "RolePermission": {
+      "title": "RolePermission",
+      "description": "Module permission matrix per staff role.",
+      "type": "object",
+      "properties": {
+        "roleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "roleName": { "type": "string", "enum": ["Admin", "Manager", "Tailor", "Sales Staff"] }
+      },
+      "required": ["roleId", "roleName", "permissions", "updatedAt"]
+    },
+    "BoutiqueSettings": {
+      "title": "BoutiqueSettings",
+      "description": "Storefront and invoice settings.",
+      "type": "object",
+      "properties": {
+        "boutiqueName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 8 }
+      },
+      "required": ["boutiqueName", "currencySymbol", "updatedAt"]
     },
     "InventoryTransaction": {
       "title": "InventoryTransaction",
-      "description": "Audit log of fabric stock restocks, order usage, and adjustments.",
+      "description": "Stock movement audit logs.",
       "type": "object",
-      "properties": {
-        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "fabricId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "fabricName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "orderId": { "type": "string", "maxLength": 128 },
-        "type": { "type": "string", "enum": ["restock", "usage", "adjustment"] },
-        "quantityDelta": { "type": "number" },
-        "previousStock": { "type": "number" },
-        "newStock": { "type": "number" },
-        "notes": { "type": "string", "maxLength": 400 },
-        "recordedBy": { "type": "string", "maxLength": 120 },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": [
-        "transactionId",
-        "fabricId",
-        "fabricName",
-        "type",
-        "quantityDelta",
-        "previousStock",
-        "newStock",
-        "createdAt"
-      ]
+      "properties": { "transactionId": { "type": "string" } },
+      "required": ["transactionId", "fabricId", "fabricName", "type", "quantityDelta", "previousStock", "newStock", "createdAt"]
     },
     "ProductionUpdate": {
       "title": "ProductionUpdate",
-      "description": "Stitching and atelier production stage log for an order.",
+      "description": "Stitching milestone logs.",
       "type": "object",
-      "properties": {
-        "productionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "customerUid": { "type": "string", "maxLength": 128 },
-        "customerEmail": { "type": "string", "maxLength": 160 },
-        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "stage": {
-          "type": "string",
-          "enum": [
-            "Design confirmation",
-            "Fabric selection",
-            "Cutting",
-            "Stitching",
-            "Trial",
-            "Alteration",
-            "Finishing",
-            "Final quality check",
-            "Delivery"
-          ]
-        },
-        "assignedTailor": { "type": "string", "maxLength": 120 },
-        "startDate": { "type": "string", "maxLength": 32 },
-        "expectedCompletionDate": { "type": "string", "maxLength": 32 },
-        "notes": { "type": "string", "maxLength": 800 },
-        "updatedBy": { "type": "string", "maxLength": 120 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": [
-        "productionId",
-        "orderId",
-        "orderNumber",
-        "customerId",
-        "customerName",
-        "stage",
-        "createdAt",
-        "updatedAt"
-      ]
+      "properties": { "productionId": { "type": "string" } },
+      "required": ["productionId", "orderId", "orderNumber", "customerId", "customerName", "stage", "createdAt", "updatedAt"]
     },
     "Invoice": {
       "title": "Invoice",
-      "description": "Customer invoice linked to an order with calculated remaining balance.",
+      "description": "Invoices tied to orders or POS sales.",
       "type": "object",
-      "properties": {
-        "invoiceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "customerUid": { "type": "string", "maxLength": 128 },
-        "customerEmail": { "type": "string", "maxLength": 160 },
-        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "customerContact": { "type": "string", "maxLength": 80 },
-        "garmentCategory": { "type": "string", "maxLength": 60 },
-        "totalAmount": { "type": "number" },
-        "amountPaid": { "type": "number" },
-        "remainingBalance": { "type": "number" },
-        "paymentStatus": { "type": "string", "enum": ["Paid", "Partially Paid", "Unpaid"] },
-        "dueDate": { "type": "string", "maxLength": 32 },
-        "notes": { "type": "string", "maxLength": 600 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": [
-        "invoiceId",
-        "invoiceNumber",
-        "orderId",
-        "orderNumber",
-        "customerId",
-        "customerName",
-        "totalAmount",
-        "amountPaid",
-        "remainingBalance",
-        "paymentStatus",
-        "createdAt",
-        "updatedAt"
-      ]
+      "properties": { "invoiceId": { "type": "string" } },
+      "required": ["invoiceId", "invoiceNumber", "orderId", "orderNumber", "customerId", "customerName", "totalAmount", "amountPaid", "remainingBalance", "paymentStatus", "createdAt", "updatedAt"]
     },
     "Payment": {
       "title": "Payment",
-      "description": "Manual cash, UPI, or bank transfer payment record against an invoice.",
+      "description": "Manual payment receipts.",
       "type": "object",
-      "properties": {
-        "paymentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "invoiceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "customerUid": { "type": "string", "maxLength": 128 },
-        "customerEmail": { "type": "string", "maxLength": 160 },
-        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "amount": { "type": "number" },
-        "method": { "type": "string", "enum": ["Cash", "UPI", "Bank Transfer"] },
-        "reference": { "type": "string", "maxLength": 120 },
-        "paymentDate": { "type": "string", "maxLength": 32 },
-        "notes": { "type": "string", "maxLength": 400 },
-        "recordedBy": { "type": "string", "maxLength": 120 },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": [
-        "paymentId",
-        "invoiceId",
-        "invoiceNumber",
-        "orderId",
-        "customerId",
-        "customerName",
-        "amount",
-        "method",
-        "paymentDate",
-        "createdAt"
-      ]
+      "properties": { "paymentId": { "type": "string" } },
+      "required": ["paymentId", "invoiceId", "invoiceNumber", "orderId", "customerId", "customerName", "amount", "method", "paymentDate", "createdAt"]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": { "$ref": "#/entities/User" },
-      "description": "Authenticated user profile documents."
-    },
-    "/customers/{customerId}": {
-      "schema": { "$ref": "#/entities/Customer" },
-      "description": "Boutique customer directory and contact records."
-    },
-    "/orders/{orderId}": {
-      "schema": { "$ref": "#/entities/Order" },
-      "description": "Customer garment orders and status progression."
-    },
-    "/measurements/{measurementId}": {
-      "schema": { "$ref": "#/entities/Measurement" },
-      "description": "Customer body measurements in centimetres."
-    },
-    "/fabrics/{fabricId}": {
-      "schema": { "$ref": "#/entities/Fabric" },
-      "description": "Fabric stock and inventory catalog."
-    },
-    "/inventoryTransactions/{transactionId}": {
-      "schema": { "$ref": "#/entities/InventoryTransaction" },
-      "description": "Stock movement audit logs for fabrics."
-    },
-    "/productionUpdates/{productionId}": {
-      "schema": { "$ref": "#/entities/ProductionUpdate" },
-      "description": "Tailor assignment and stitching milestone logs."
-    },
-    "/invoices/{invoiceId}": {
-      "schema": { "$ref": "#/entities/Invoice" },
-      "description": "Invoices tied to garment orders."
-    },
-    "/payments/{paymentId}": {
-      "schema": { "$ref": "#/entities/Payment" },
-      "description": "Manual payment receipts (Cash, UPI, Bank Transfer)."
-    }
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "User accounts." },
+    "/customers/{customerId}": { "schema": { "$ref": "#/entities/Customer" }, "description": "Boutique customers." },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Garment orders." },
+    "/measurements/{measurementId}": { "schema": { "$ref": "#/entities/Measurement" }, "description": "Measurements in cm." },
+    "/fabrics/{fabricId}": { "schema": { "$ref": "#/entities/Fabric" }, "description": "Fabric rolls." },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/ReadyMadeProduct" }, "description": "Ready-made POS products." },
+    "/inventoryTransactions/{transactionId}": { "schema": { "$ref": "#/entities/InventoryTransaction" }, "description": "Stock transactions." },
+    "/productionUpdates/{productionId}": { "schema": { "$ref": "#/entities/ProductionUpdate" }, "description": "Stitching updates." },
+    "/invoices/{invoiceId}": { "schema": { "$ref": "#/entities/Invoice" }, "description": "Customer invoices." },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/Payment" }, "description": "Payment receipts." },
+    "/suppliers/{supplierId}": { "schema": { "$ref": "#/entities/Supplier" }, "description": "Fabric and clothing suppliers." },
+    "/purchases/{purchaseId}": { "schema": { "$ref": "#/entities/PurchaseRecord" }, "description": "Supplier purchase records." },
+    "/sales/{saleId}": { "schema": { "$ref": "#/entities/SaleTransaction" }, "description": "POS & invoice sales ledger." },
+    "/expenses/{expenseId}": { "schema": { "$ref": "#/entities/ExpenseRecord" }, "description": "Operating expenses." },
+    "/staffUsers/{staffId}": { "schema": { "$ref": "#/entities/StaffUser" }, "description": "Staff directory." },
+    "/roles/{roleId}": { "schema": { "$ref": "#/entities/RolePermission" }, "description": "Role permissions." },
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/BoutiqueSettings" }, "description": "Boutique settings." }
   }
 }

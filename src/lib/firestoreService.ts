@@ -17,7 +17,9 @@ import {
 import { db, handleFirestoreError, OperationType } from './firebase';
 import {
   FIELD_LIMITS,
+  type BoutiqueSettings,
   type Customer,
+  type ExpenseRecord,
   type Fabric,
   type InventoryTransaction,
   type Invoice,
@@ -28,6 +30,12 @@ import {
   type PaymentStatus,
   type ProductionStage,
   type ProductionUpdate,
+  type PurchaseRecord,
+  type ReadyMadeProduct,
+  type RolePermission,
+  type SaleTransaction,
+  type StaffUser,
+  type Supplier,
   type UserProfile,
 } from '../types/boutique';
 
@@ -154,7 +162,7 @@ export async function upsertSelfCustomerProfile(params: {
 }
 
 // ---------------------------------------------------------------------------
-// Customers (Admin + Customer Self)
+// Customers
 // ---------------------------------------------------------------------------
 export async function listCustomersAdmin(): Promise<Customer[]> {
   const path = 'customers';
@@ -231,9 +239,6 @@ export async function deleteCustomer(customerId: string): Promise<void> {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Scoped Owner Query Helper
-// ---------------------------------------------------------------------------
 async function queryOwnerCollection<T>(
   collectionName: string,
   uid: string,
@@ -302,9 +307,10 @@ export async function saveOrder(
   const path = `orders/${id}`;
 
   try {
-    const payload = {
+    const payload: Record<string, unknown> = {
       orderId: id,
       orderNumber: clampStr(orderNumber, FIELD_LIMITS.SHORT_MAX),
+      orderType: clampStr(orderInput.orderType || 'Custom Stitching', 40),
       customerId: clampStr(orderInput.customerId, FIELD_LIMITS.ID_MAX),
       customerUid: clampStr(orderInput.customerUid, FIELD_LIMITS.ID_MAX),
       customerEmail: clampStr(orderInput.customerEmail.toLowerCase(), FIELD_LIMITS.EMAIL_MAX),
@@ -323,9 +329,13 @@ export async function saveOrder(
       remainingBalance,
       status: orderInput.status,
       assignedTailor: clampStr(orderInput.assignedTailor, FIELD_LIMITS.NAME_MAX),
+      location: clampStr(orderInput.location || '', 120),
       notes: clampStr(orderInput.notes, FIELD_LIMITS.NOTES_MAX),
       updatedAt: serverTimestamp(),
     };
+    if (orderInput.designSpecs) {
+      payload.designSpecs = orderInput.designSpecs;
+    }
 
     if (isEdit) {
       await updateDoc(doc(db, 'orders', id), payload);
@@ -382,7 +392,7 @@ export async function saveOrder(
         customerEmail: payload.customerEmail,
         customerName: payload.customerName,
         customerContact: payload.customerContact,
-        garmentCategory: payload.garmentCategory,
+        garmentCategory: orderInput.garmentCategory,
         totalAmount,
         amountPaid,
         remainingBalance,
@@ -477,6 +487,7 @@ export async function saveMeasurement(
       customerName: clampStr(input.customerName, FIELD_LIMITS.NAME_MAX),
       label: clampStr(input.label, 100),
       unit: 'cm' as const,
+      chest: clampNum(input.chest ?? input.bust, 0, 300),
       shoulder: clampNum(input.shoulder, 0, 300),
       bust: clampNum(input.bust, 0, 300),
       waist: clampNum(input.waist, 0, 300),
@@ -484,12 +495,21 @@ export async function saveMeasurement(
       sleeveLength: clampNum(input.sleeveLength, 0, 300),
       armhole: clampNum(input.armhole, 0, 300),
       neck: clampNum(input.neck, 0, 300),
+      wrist: clampNum(input.wrist, 0, 300),
       shirtLength: clampNum(input.shirtLength, 0, 300),
+      garmentLength: clampNum(input.garmentLength ?? input.shirtLength, 0, 300),
       trouserLength: clampNum(input.trouserLength, 0, 300),
       inseam: clampNum(input.inseam, 0, 300),
       thigh: clampNum(input.thigh, 0, 300),
       knee: clampNum(input.knee, 0, 300),
       ankle: clampNum(input.ankle, 0, 300),
+      additionalMeasurements: clampStr(input.additionalMeasurements, 400),
+      neckDesign: clampStr(input.neckDesign, 120),
+      sleeveDesign: clampStr(input.sleeveDesign, 120),
+      frontDesign: clampStr(input.frontDesign, 120),
+      sideDesign: clampStr(input.sideDesign, 120),
+      stitchingPreferences: clampStr(input.stitchingPreferences, 300),
+      finishingNotes: clampStr(input.finishingNotes, 300),
       notes: clampStr(input.notes, 800),
       recordedBy: clampStr(input.recordedBy, FIELD_LIMITS.NAME_MAX),
       updatedAt: serverTimestamp(),
@@ -518,7 +538,7 @@ export async function deleteMeasurement(measurementId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Fabrics & Inventory Transactions
+// Fabrics & Ready-Made Products & Inventory Transactions
 // ---------------------------------------------------------------------------
 export async function listFabricsAdmin(): Promise<Fabric[]> {
   const path = 'fabrics';
@@ -528,6 +548,56 @@ export async function listFabricsAdmin(): Promise<Fabric[]> {
     return snap.docs.map((d) => d.data() as Fabric);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function listProductsAdmin(): Promise<ReadyMadeProduct[]> {
+  const path = 'products';
+  try {
+    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as ReadyMadeProduct);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveProductAdmin(
+  input: Omit<ReadyMadeProduct, 'productId'> & { productId?: string }
+): Promise<string> {
+  const isEdit = Boolean(input.productId);
+  const id = input.productId || generateId('prd');
+  const path = `products/${id}`;
+  try {
+    const payload = {
+      productId: id,
+      sku: clampStr(input.sku, 40),
+      name: clampStr(input.name, 120),
+      category: input.category,
+      size: clampStr(input.size, 32),
+      color: clampStr(input.color, 60),
+      price: clampNum(input.price, 0, 10000000),
+      stock: clampNum(input.stock, 0, 100000),
+      imageUrl: clampStr(input.imageUrl, 500),
+      description: clampStr(input.description, 600),
+      updatedAt: serverTimestamp(),
+    };
+    if (isEdit) {
+      await updateDoc(doc(db, 'products', id), payload);
+    } else {
+      await setDoc(doc(db, 'products', id), { ...payload, createdAt: serverTimestamp() });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, isEdit ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function deleteProductAdmin(productId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'products', productId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `products/${productId}`);
   }
 }
 
@@ -819,11 +889,13 @@ export async function recordManualPayment(params: {
       paymentStatus: newStatus,
       updatedAt: serverTimestamp(),
     });
-    batch.update(doc(db, 'orders', invoice.orderId), {
-      amountPaid: newPaid,
-      remainingBalance: newRemaining,
-      updatedAt: serverTimestamp(),
-    });
+    if (invoice.orderId && invoice.orderId !== 'pos_direct') {
+      batch.update(doc(db, 'orders', invoice.orderId), {
+        amountPaid: newPaid,
+        remainingBalance: newRemaining,
+        updatedAt: serverTimestamp(),
+      });
+    }
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `payments/${payId}`);
@@ -840,299 +912,316 @@ export async function deleteInvoice(invoiceId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Explicit Demo Data Seeder (Admin-triggered only, idempotent)
+// ERP Collections: Suppliers, Purchases, Sales, Expenses, Staff, Roles, Settings
 // ---------------------------------------------------------------------------
-export async function seedDemoBoutiqueData(adminEmail: string): Promise<void> {
-  const today = new Date();
-  const fmt = (offsetDays: number) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + offsetDays);
-    return d.toISOString().slice(0, 10);
-  };
+export async function listSuppliersAdmin(): Promise<Supplier[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'suppliers'), orderBy('createdAt', 'desc'), limit(200)));
+    return snap.docs.map((d) => d.data() as Supplier);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'suppliers');
+  }
+}
+
+export async function saveSupplierAdmin(
+  input: Omit<Supplier, 'supplierId'> & { supplierId?: string }
+): Promise<string> {
+  const isEdit = Boolean(input.supplierId);
+  const id = input.supplierId || generateId('sup');
+  try {
+    const payload = {
+      supplierId: id,
+      name: clampStr(input.name, 120),
+      contactPerson: clampStr(input.contactPerson, 120),
+      phone: clampStr(input.phone, 32),
+      email: clampStr(input.email, 160),
+      city: clampStr(input.city, 120),
+      gstNumber: clampStr(input.gstNumber, 40),
+      materialsSupplied: clampStr(input.materialsSupplied, 300),
+      notes: clampStr(input.notes, 600),
+      updatedAt: serverTimestamp(),
+    };
+    if (isEdit) {
+      await updateDoc(doc(db, 'suppliers', id), payload);
+    } else {
+      await setDoc(doc(db, 'suppliers', id), { ...payload, createdAt: serverTimestamp() });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, isEdit ? OperationType.UPDATE : OperationType.CREATE, `suppliers/${id}`);
+  }
+}
+
+export async function deleteSupplierAdmin(supplierId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'suppliers', supplierId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `suppliers/${supplierId}`);
+  }
+}
+
+export async function listPurchasesAdmin(): Promise<PurchaseRecord[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'purchases'), orderBy('createdAt', 'desc'), limit(200)));
+    return snap.docs.map((d) => d.data() as PurchaseRecord);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'purchases');
+  }
+}
+
+export async function savePurchaseAdmin(
+  input: Omit<PurchaseRecord, 'purchaseId' | 'purchaseNumber'> & {
+    purchaseId?: string;
+    purchaseNumber?: string;
+  }
+): Promise<string> {
+  const isEdit = Boolean(input.purchaseId);
+  const id = input.purchaseId || generateId('pur');
+  const purchaseNumber = input.purchaseNumber || `PUR-${Math.floor(1000 + Math.random() * 9000)}`;
+  try {
+    const payload = {
+      purchaseId: id,
+      purchaseNumber: clampStr(purchaseNumber, 40),
+      supplierId: clampStr(input.supplierId, 128),
+      supplierName: clampStr(input.supplierName, 120),
+      itemType: input.itemType,
+      itemName: clampStr(input.itemName, 160),
+      quantity: clampNum(input.quantity, 1, 1000000),
+      unit: clampStr(input.unit, 32),
+      unitCost: clampNum(input.unitCost, 0, 10000000),
+      totalCost: clampNum(input.totalCost, 0, 100000000),
+      purchaseDate: clampStr(input.purchaseDate, 32),
+      paymentStatus: input.paymentStatus,
+      notes: clampStr(input.notes, 600),
+      updatedAt: serverTimestamp(),
+    };
+    if (isEdit) {
+      await updateDoc(doc(db, 'purchases', id), payload);
+    } else {
+      await setDoc(doc(db, 'purchases', id), { ...payload, createdAt: serverTimestamp() });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, isEdit ? OperationType.UPDATE : OperationType.CREATE, `purchases/${id}`);
+  }
+}
+
+export async function deletePurchaseAdmin(purchaseId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'purchases', purchaseId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `purchases/${purchaseId}`);
+  }
+}
+
+export async function listSalesAdmin(): Promise<SaleTransaction[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'sales'), orderBy('createdAt', 'desc'), limit(200)));
+    return snap.docs.map((d) => d.data() as SaleTransaction);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'sales');
+  }
+}
+
+export async function completePosSaleAdmin(params: {
+  sale: Omit<SaleTransaction, 'saleId' | 'saleNumber'>;
+  invoice: Omit<Invoice, 'invoiceId' | 'invoiceNumber' | 'createdAt' | 'updatedAt'>;
+  productUpdates: { productId: string; newStock: number }[];
+  recordedBy: string;
+}): Promise<Invoice> {
+  const saleId = generateId('sale');
+  const saleNumber = `POS-${Math.floor(10000 + Math.random() * 90000)}`;
+  const invId = generateId('inv');
+  const invoiceNumber = generateInvoiceNumber();
+  const payId = generateId('pay');
 
   try {
     const batch = writeBatch(db);
-
-    const demoCustomers = [
-      {
-        customerId: 'demo_cust_ananya',
-        customerUid: '',
-        name: 'Ananya Sharma',
-        email: 'ananya.sharma@example.com',
-        phone: '+91 98201 44510',
-        address: '14 Bandra West, Mumbai',
-        notes: 'Prefers breathable silk linings and concealed side zippers.',
-      },
-      {
-        customerId: 'demo_cust_meera',
-        customerUid: '',
-        name: 'Meera Kulkarni',
-        email: 'meera.k@example.com',
-        phone: '+91 98192 77320',
-        address: '8 Koregaon Park, Pune',
-        notes: 'Bridal trousseau client; trial appointments preferred after 4 PM.',
-      },
-      {
-        customerId: 'demo_cust_riya',
-        customerUid: '',
-        name: 'Riya Deshmukh',
-        email: 'riya.deshmukh@example.com',
-        phone: '+91 97654 12890',
-        address: '22 Indiranagar, Bengaluru',
-        notes: 'Likes tailored linen silhouettes with French seams.',
-      },
-    ];
-
-    for (const c of demoCustomers) {
-      batch.set(doc(db, 'customers', c.customerId), {
-        ...c,
-        createdAt: serverTimestamp(),
+    batch.set(doc(db, 'sales', saleId), {
+      ...params.sale,
+      saleId,
+      saleNumber,
+      createdAt: serverTimestamp(),
+    });
+    const invoicePayload = {
+      ...params.invoice,
+      invoiceId: invId,
+      invoiceNumber,
+      orderId: 'pos_direct',
+      orderNumber: saleNumber,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    batch.set(doc(db, 'invoices', invId), invoicePayload);
+    batch.set(doc(db, 'payments', payId), {
+      paymentId: payId,
+      invoiceId: invId,
+      invoiceNumber,
+      orderId: 'pos_direct',
+      orderNumber: saleNumber,
+      customerId: params.invoice.customerId,
+      customerUid: params.invoice.customerUid,
+      customerEmail: params.invoice.customerEmail,
+      customerName: params.invoice.customerName,
+      amount: params.invoice.amountPaid,
+      method: params.sale.paymentMethod,
+      reference: saleNumber,
+      paymentDate: params.sale.saleDate,
+      notes: 'POS retail sale',
+      recordedBy: clampStr(params.recordedBy, 120),
+      createdAt: serverTimestamp(),
+    });
+    params.productUpdates.forEach((pu) => {
+      batch.update(doc(db, 'products', pu.productId), {
+        stock: Math.max(0, pu.newStock),
         updatedAt: serverTimestamp(),
       });
-    }
-
-    const demoFabrics = [
-      {
-        fabricId: 'demo_fab_silk',
-        fabricCode: 'FAB-SLK-01',
-        name: 'Blush Mulberry Silk',
-        category: 'Silk',
-        color: 'Soft Blush Pink',
-        materialType: '100% Pure Mulberry Silk',
-        availableQuantity: 42,
-        unit: 'meters',
-        purchasePrice: 1450,
-        supplierName: 'Varanasi Loom Collective',
-        minStockLevel: 15,
-        imageUrl: '',
-      },
-      {
-        fabricId: 'demo_fab_linen',
-        fabricCode: 'FAB-LIN-02',
-        name: 'Cream Belgian Linen',
-        category: 'Linen',
-        color: 'Cream White',
-        materialType: 'Organic Flax Linen',
-        availableQuantity: 8,
-        unit: 'meters',
-        purchasePrice: 890,
-        supplierName: 'Aura Textiles Guild',
-        minStockLevel: 12,
-        imageUrl: '',
-      },
-      {
-        fabricId: 'demo_fab_georgette',
-        fabricCode: 'FAB-GEO-03',
-        name: 'Champagne Rose Georgette',
-        category: 'Georgette',
-        color: 'Muted Rose Gold',
-        materialType: 'Silk Blend Georgette',
-        availableQuantity: 5,
-        unit: 'meters',
-        purchasePrice: 760,
-        supplierName: 'Surat Heritage Weaves',
-        minStockLevel: 10,
-        imageUrl: '',
-      },
-    ];
-
-    for (const f of demoFabrics) {
-      batch.set(doc(db, 'fabrics', f.fabricId), {
-        ...f,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    const demoOrders = [
-      {
-        orderId: 'demo_ord_101',
-        orderNumber: 'BE-DEMO-101',
-        customerId: 'demo_cust_ananya',
-        customerUid: '',
-        customerEmail: 'ananya.sharma@example.com',
-        customerName: 'Ananya Sharma',
-        customerContact: '+91 98201 44510',
-        garmentCategory: 'Dresses',
-        description: 'Floor-length draped blush silk reception gown with pleated bodice.',
-        fabricId: 'demo_fab_silk',
-        fabricName: 'Blush Mulberry Silk',
-        quantity: 1,
-        orderDate: fmt(-12),
-        trialDate: fmt(2),
-        deliveryDate: fmt(6),
-        totalAmount: 18500,
-        amountPaid: 10000,
-        remainingBalance: 8500,
-        status: 'Stitching',
-        assignedTailor: 'Kavita Rao',
-        notes: 'Include extra 2 cm seam allowance at waist.',
-      },
-      {
-        orderId: 'demo_ord_102',
-        orderNumber: 'BE-DEMO-102',
-        customerId: 'demo_cust_meera',
-        customerUid: '',
-        customerEmail: 'meera.k@example.com',
-        customerName: 'Meera Kulkarni',
-        customerContact: '+91 98192 77320',
-        garmentCategory: 'Blouses',
-        description: 'Hand-finished bridal silk saree blouse with keyhole back.',
-        fabricId: 'demo_fab_georgette',
-        fabricName: 'Champagne Rose Georgette',
-        quantity: 2,
-        orderDate: fmt(-18),
-        trialDate: fmt(-2),
-        deliveryDate: fmt(3),
-        totalAmount: 9200,
-        amountPaid: 9200,
-        remainingBalance: 0,
-        status: 'Ready for Delivery',
-        assignedTailor: 'Imran Shaikh',
-        notes: 'Padded cups and rose-gold hook closures.',
-      },
-      {
-        orderId: 'demo_ord_103',
-        orderNumber: 'BE-DEMO-103',
-        customerId: 'demo_cust_riya',
-        customerUid: '',
-        customerEmail: 'riya.deshmukh@example.com',
-        customerName: 'Riya Deshmukh',
-        customerContact: '+91 97654 12890',
-        garmentCategory: 'Suits',
-        description: 'Two-piece relaxed cream linen blazer and wide-leg trouser suit.',
-        fabricId: 'demo_fab_linen',
-        fabricName: 'Cream Belgian Linen',
-        quantity: 1,
-        orderDate: fmt(-35),
-        trialDate: fmt(-25),
-        deliveryDate: fmt(-20),
-        totalAmount: 14000,
-        amountPaid: 14000,
-        remainingBalance: 0,
-        status: 'Delivered',
-        assignedTailor: 'Kavita Rao',
-        notes: 'Delivered and signed off with client.',
-      },
-    ];
-
-    for (const o of demoOrders) {
-      batch.set(doc(db, 'orders', o.orderId), {
-        ...o,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    batch.set(doc(db, 'measurements', 'demo_meas_ananya'), {
-      measurementId: 'demo_meas_ananya',
-      customerId: 'demo_cust_ananya',
-      customerUid: '',
-      customerEmail: 'ananya.sharma@example.com',
-      customerName: 'Ananya Sharma',
-      label: 'Evening Gown Standard Fit',
-      unit: 'cm',
-      shoulder: 38,
-      bust: 88,
-      waist: 71,
-      hip: 96,
-      sleeveLength: 58,
-      armhole: 41,
-      neck: 35,
-      shirtLength: 62,
-      trouserLength: 102,
-      inseam: 76,
-      thigh: 54,
-      knee: 39,
-      ankle: 26,
-      notes: 'Taken in studio with 5 cm heels.',
-      recordedBy: adminEmail,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
     });
-
-    batch.set(doc(db, 'productionUpdates', 'demo_prod_101'), {
-      productionId: 'demo_prod_101',
-      orderId: 'demo_ord_101',
-      orderNumber: 'BE-DEMO-101',
-      customerId: 'demo_cust_ananya',
-      customerUid: '',
-      customerEmail: 'ananya.sharma@example.com',
-      customerName: 'Ananya Sharma',
-      stage: 'Stitching',
-      assignedTailor: 'Kavita Rao',
-      startDate: fmt(-10),
-      expectedCompletionDate: fmt(5),
-      notes: 'Bodice draping complete; side seams pinned for upcoming trial.',
-      updatedBy: adminEmail,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    batch.set(doc(db, 'invoices', 'demo_inv_101'), {
-      invoiceId: 'demo_inv_101',
-      invoiceNumber: 'INV-DEMO-101',
-      orderId: 'demo_ord_101',
-      orderNumber: 'BE-DEMO-101',
-      customerId: 'demo_cust_ananya',
-      customerUid: '',
-      customerEmail: 'ananya.sharma@example.com',
-      customerName: 'Ananya Sharma',
-      customerContact: '+91 98201 44510',
-      garmentCategory: 'Dresses',
-      totalAmount: 18500,
-      amountPaid: 10000,
-      remainingBalance: 8500,
-      paymentStatus: 'Partially Paid',
-      dueDate: fmt(6),
-      notes: 'Advance settled at order confirmation.',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    batch.set(doc(db, 'invoices', 'demo_inv_102'), {
-      invoiceId: 'demo_inv_102',
-      invoiceNumber: 'INV-DEMO-102',
-      orderId: 'demo_ord_102',
-      orderNumber: 'BE-DEMO-102',
-      customerId: 'demo_cust_meera',
-      customerUid: '',
-      customerEmail: 'meera.k@example.com',
-      customerName: 'Meera Kulkarni',
-      customerContact: '+91 98192 77320',
-      garmentCategory: 'Blouses',
-      totalAmount: 9200,
-      amountPaid: 9200,
-      remainingBalance: 0,
-      paymentStatus: 'Paid',
-      dueDate: fmt(3),
-      notes: 'Paid in full via UPI.',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    batch.set(doc(db, 'payments', 'demo_pay_101'), {
-      paymentId: 'demo_pay_101',
-      invoiceId: 'demo_inv_101',
-      invoiceNumber: 'INV-DEMO-101',
-      orderId: 'demo_ord_101',
-      orderNumber: 'BE-DEMO-101',
-      customerId: 'demo_cust_ananya',
-      customerUid: '',
-      customerEmail: 'ananya.sharma@example.com',
-      customerName: 'Ananya Sharma',
-      amount: 10000,
-      method: 'UPI',
-      reference: 'UPI-4109823412',
-      paymentDate: fmt(-12),
-      notes: 'Initial booking advance.',
-      recordedBy: adminEmail,
-      createdAt: serverTimestamp(),
-    });
-
     await batch.commit();
+    return {
+      ...params.invoice,
+      invoiceId: invId,
+      invoiceNumber,
+      orderId: 'pos_direct',
+      orderNumber: saleNumber,
+    };
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'demo_seed');
+    handleFirestoreError(error, OperationType.WRITE, `sales/${saleId}`);
+  }
+}
+
+export async function listExpensesAdmin(): Promise<ExpenseRecord[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'expenses'), orderBy('createdAt', 'desc'), limit(200)));
+    return snap.docs.map((d) => d.data() as ExpenseRecord);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'expenses');
+  }
+}
+
+export async function saveExpenseAdmin(
+  input: Omit<ExpenseRecord, 'expenseId' | 'expenseNumber'> & {
+    expenseId?: string;
+    expenseNumber?: string;
+  }
+): Promise<string> {
+  const isEdit = Boolean(input.expenseId);
+  const id = input.expenseId || generateId('exp');
+  const expenseNumber = input.expenseNumber || `EXP-${Math.floor(1000 + Math.random() * 9000)}`;
+  try {
+    const payload = {
+      expenseId: id,
+      expenseNumber: clampStr(expenseNumber, 40),
+      category: input.category,
+      description: clampStr(input.description, 300),
+      amount: clampNum(input.amount, 0, 10000000),
+      expenseDate: clampStr(input.expenseDate, 32),
+      paymentMethod: input.paymentMethod,
+      vendor: clampStr(input.vendor, 120),
+      notes: clampStr(input.notes, 600),
+      updatedAt: serverTimestamp(),
+    };
+    if (isEdit) {
+      await updateDoc(doc(db, 'expenses', id), payload);
+    } else {
+      await setDoc(doc(db, 'expenses', id), { ...payload, createdAt: serverTimestamp() });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, isEdit ? OperationType.UPDATE : OperationType.CREATE, `expenses/${id}`);
+  }
+}
+
+export async function deleteExpenseAdmin(expenseId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'expenses', expenseId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `expenses/${expenseId}`);
+  }
+}
+
+export async function listStaffUsersAdmin(): Promise<StaffUser[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'staffUsers'), orderBy('createdAt', 'desc'), limit(100)));
+    return snap.docs.map((d) => d.data() as StaffUser);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'staffUsers');
+  }
+}
+
+export async function saveStaffUserAdmin(
+  input: Omit<StaffUser, 'staffId'> & { staffId?: string }
+): Promise<string> {
+  const isEdit = Boolean(input.staffId);
+  const id = input.staffId || generateId('stf');
+  try {
+    const payload = {
+      staffId: id,
+      name: clampStr(input.name, 120),
+      email: clampStr(input.email, 160),
+      phone: clampStr(input.phone, 32),
+      roleName: input.roleName,
+      location: clampStr(input.location, 120),
+      status: input.status,
+      responsibilities: clampStr(input.responsibilities, 500),
+      updatedAt: serverTimestamp(),
+    };
+    if (isEdit) {
+      await updateDoc(doc(db, 'staffUsers', id), payload);
+    } else {
+      await setDoc(doc(db, 'staffUsers', id), { ...payload, createdAt: serverTimestamp() });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, isEdit ? OperationType.UPDATE : OperationType.CREATE, `staffUsers/${id}`);
+  }
+}
+
+export async function deleteStaffUserAdmin(staffId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'staffUsers', staffId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `staffUsers/${staffId}`);
+  }
+}
+
+export async function listRolesAdmin(): Promise<RolePermission[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'roles'), limit(20)));
+    return snap.docs.map((d) => d.data() as RolePermission);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'roles');
+  }
+}
+
+export async function saveRoleAdmin(role: RolePermission): Promise<void> {
+  try {
+    await setDoc(doc(db, 'roles', role.roleId), {
+      ...role,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `roles/${role.roleId}`);
+  }
+}
+
+export async function getSettingsAdmin(): Promise<BoutiqueSettings | null> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'boutique'));
+    return snap.exists() ? (snap.data() as BoutiqueSettings) : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'settings/boutique');
+  }
+}
+
+export async function saveSettingsAdmin(settings: BoutiqueSettings): Promise<void> {
+  try {
+    await setDoc(doc(db, 'settings', 'boutique'), {
+      ...settings,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/boutique');
   }
 }
 

@@ -1,16 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Edit3, Eye, Plus, Search, Trash2, Users, X } from 'lucide-react';
-import { deleteCustomer, saveCustomer } from '../../lib/firestoreService';
+import { Edit3, Eye, Plus, Ruler, Search, Trash2, Users, X } from 'lucide-react';
+import { useErpData } from '../../contexts/ErpDataContext';
 import { formatCurrency } from '../../lib/pdfInvoice';
-import type { Customer, Measurement, Order } from '../../types/boutique';
+import type { Customer, Order } from '../../types/boutique';
 import { ConfirmDialog } from '../ConfirmDialog';
 
 interface CustomersModuleProps {
-  customers: Customer[];
-  orders: Order[];
-  measurements: Measurement[];
-  onRefresh: () => Promise<void>;
-  onNotify: (type: 'success' | 'error', text: string) => void;
+  onOpenDesignStudio: (customerId: string) => void;
 }
 
 const EMPTY_FORM = {
@@ -23,13 +19,8 @@ const EMPTY_FORM = {
   notes: '',
 };
 
-export const CustomersModule: React.FC<CustomersModuleProps> = ({
-  customers,
-  orders,
-  measurements,
-  onRefresh,
-  onNotify,
-}) => {
+export const CustomersModule: React.FC<CustomersModuleProps> = ({ onOpenDesignStudio }) => {
+  const { data, saveCustomer, deleteCustomer, notify } = useErpData();
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'active' | 'balance'>('all');
   const [modalOpen, setModalOpen] = useState(false);
@@ -40,17 +31,17 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
 
   const ordersByCustomer = useMemo(() => {
     const map = new Map<string, Order[]>();
-    orders.forEach((o) => {
+    data.orders.forEach((o) => {
       const list = map.get(o.customerId) || [];
       list.push(o);
       map.set(o.customerId, list);
     });
     return map;
-  }, [orders]);
+  }, [data.orders]);
 
   const filteredCustomers = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return customers.filter((c) => {
+    return data.customers.filter((c) => {
       const custOrders = ordersByCustomer.get(c.customerId) || [];
       if (filterMode === 'active' && !custOrders.some((o) => o.status !== 'Delivered')) return false;
       if (filterMode === 'balance' && !custOrders.some((o) => o.remainingBalance > 0)) return false;
@@ -58,10 +49,11 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
       return (
         c.name.toLowerCase().includes(term) ||
         c.email.toLowerCase().includes(term) ||
-        c.phone.toLowerCase().includes(term)
+        c.phone.toLowerCase().includes(term) ||
+        c.address.toLowerCase().includes(term)
       );
     });
-  }, [customers, search, filterMode, ordersByCustomer]);
+  }, [data.customers, search, filterMode, ordersByCustomer]);
 
   const openCreate = () => {
     setForm(EMPTY_FORM);
@@ -84,7 +76,7 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || !form.phone.trim()) {
-      onNotify('error', 'Customer name and phone number are required.');
+      notify('error', 'Client name and phone number are required.');
       return;
     }
     setSaving(true);
@@ -98,11 +90,10 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
         address: form.address,
         notes: form.notes,
       });
-      await onRefresh();
       setModalOpen(false);
-      onNotify('success', form.customerId ? 'Customer record updated in Firestore.' : 'New customer added to Firestore.');
+      notify('success', form.customerId ? 'Client updated.' : 'New client added.');
     } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : 'Could not save customer.');
+      notify('error', err instanceof Error ? err.message : 'Could not save client.');
     } finally {
       setSaving(false);
     }
@@ -113,12 +104,11 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
     setSaving(true);
     try {
       await deleteCustomer(deleteTarget.customerId);
-      await onRefresh();
       if (detailCustomer?.customerId === deleteTarget.customerId) setDetailCustomer(null);
       setDeleteTarget(null);
-      onNotify('success', 'Customer deleted from Firestore.');
+      notify('success', 'Client removed from directory.');
     } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : 'Failed to delete customer.');
+      notify('error', err instanceof Error ? err.message : 'Failed to delete client.');
     } finally {
       setSaving(false);
     }
@@ -128,34 +118,34 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-display font-semibold text-[#232023]">Customer Directory</h1>
-          <p className="text-sm text-[#6E6566]">
-            Manage boutique client contacts, style notes, and inspect full order histories.
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Clients Directory</h1>
+          <p className="text-sm text-slate-500">
+            Manage client contacts, body measurement profiles, and complete order history.
           </p>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium bg-[#232023] text-[#FAF7F2] rounded-lg hover:bg-[#3A353A] transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-[#0F172A] text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
-          <span>Add Customer</span>
+          <span>Add Client</span>
         </button>
       </div>
 
-      {/* Search & Filter Controls */}
-      <div className="bg-[#FFFDFB] border border-[#E5D9C8] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Search & Filters */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-[#6E6566] absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by client name, email, or phone..."
-            className="w-full pl-10 pr-4 py-2 text-sm bg-[#FAF7F2] border border-[#E5D9C8] rounded-lg focus:outline-none focus:border-[#B67B7E]"
+            placeholder="Search by client name, email, phone, or city..."
+            className="w-full pl-10 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-slate-900"
           />
         </div>
-        <div className="flex items-center gap-1 p-1 bg-[#EFE7DC] rounded-lg text-xs font-medium self-start">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium self-start">
           {(
             [
               ['all', 'All Clients'],
@@ -168,7 +158,7 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
               type="button"
               onClick={() => setFilterMode(key)}
               className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                filterMode === key ? 'bg-[#FFFDFB] text-[#232023] shadow-sm' : 'text-[#6E6566]'
+                filterMode === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
               {label}
@@ -177,66 +167,81 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
         </div>
       </div>
 
-      {/* Customer Table */}
-      <div className="bg-[#FFFDFB] border border-[#E5D9C8] rounded-xl overflow-hidden">
+      {/* Table */}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         {filteredCustomers.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <Users className="w-8 h-8 text-[#9E6367] mx-auto" />
-            <p className="text-base font-medium text-[#232023]">No matching customers found</p>
-            <p className="text-xs text-[#6E6566]">
-              Add a new boutique client or adjust your search filter.
-            </p>
+          <div className="p-12 text-center space-y-2">
+            <Users className="w-8 h-8 text-slate-400 mx-auto" />
+            <p className="text-sm font-semibold text-slate-900">No matching clients found</p>
+            <p className="text-xs text-slate-500">Add a new client or adjust your search filter.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-[#FAF7F2] border-b border-[#E5D9C8] text-[#6E6566]">
-                  <th className="py-3 px-4 font-medium">Client Name</th>
-                  <th className="py-3 px-4 font-medium">Phone</th>
-                  <th className="py-3 px-4 font-medium">Email</th>
-                  <th className="py-3 px-4 font-medium">Address</th>
-                  <th className="py-3 px-4 font-medium text-right">Orders</th>
-                  <th className="py-3 px-4 font-medium text-right">Actions</th>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                  <th className="py-3 px-4 font-semibold">Client Name</th>
+                  <th className="py-3 px-4 font-semibold">Phone</th>
+                  <th className="py-3 px-4 font-semibold">Email</th>
+                  <th className="py-3 px-4 font-semibold">Address</th>
+                  <th className="py-3 px-4 font-semibold text-right">Orders</th>
+                  <th className="py-3 px-4 font-semibold text-right">Measurements</th>
+                  <th className="py-3 px-4 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFE7DC]">
+              <tbody className="divide-y divide-slate-100">
                 {filteredCustomers.map((c) => {
                   const custOrders = ordersByCustomer.get(c.customerId) || [];
+                  const custMeasCount = data.measurements.filter(
+                    (m) => m.customerId === c.customerId
+                  ).length;
                   return (
-                    <tr key={c.customerId} className="hover:bg-[#FAF7F2]">
-                      <td className="py-3.5 px-4 font-medium text-[#232023]">{c.name}</td>
-                      <td className="py-3.5 px-4 font-mono text-[#232023]">{c.phone}</td>
-                      <td className="py-3.5 px-4 text-[#6E6566]">{c.email || '—'}</td>
-                      <td className="py-3.5 px-4 text-[#6E6566] max-w-[200px] truncate">
+                    <tr key={c.customerId} className="hover:bg-slate-50">
+                      <td className="py-3.5 px-4 font-semibold text-slate-900">{c.name}</td>
+                      <td className="py-3.5 px-4 font-mono text-slate-700 whitespace-nowrap">
+                        {c.phone}
+                      </td>
+                      <td className="py-3.5 px-4 text-slate-600">{c.email || '—'}</td>
+                      <td className="py-3.5 px-4 text-slate-500 max-w-[220px] truncate">
                         {c.address || '—'}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#232023]">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-900">
                         {custOrders.length}
                       </td>
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-indigo-600">
+                        {custMeasCount}
+                      </td>
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onOpenDesignStudio(c.customerId)}
+                            title="Open in Design & Measurement Studio"
+                            className="p-1.5 rounded-md text-orange-600 hover:bg-orange-50 cursor-pointer"
+                          >
+                            <Ruler className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => setDetailCustomer(c)}
-                            title="View details & order history"
-                            className="p-1.5 rounded-md text-[#6E6566] hover:bg-[#EFE7DC] hover:text-[#232023] cursor-pointer"
+                            title="View client details"
+                            className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => openEdit(c)}
-                            title="Edit customer"
-                            className="p-1.5 rounded-md text-[#6E6566] hover:bg-[#EFE7DC] hover:text-[#232023] cursor-pointer"
+                            title="Edit client"
+                            className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer"
                           >
                             <Edit3 className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(c)}
-                            title="Delete customer"
-                            className="p-1.5 rounded-md text-[#9E3B42] hover:bg-[#FDF6F7] cursor-pointer"
+                            title="Delete client"
+                            className="p-1.5 rounded-md text-rose-600 hover:bg-rose-50 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -251,67 +256,94 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
         )}
       </div>
 
-      {/* Customer Details Drawer / Modal */}
+      {/* Client Details Drawer */}
       {detailCustomer && (
-        <div className="fixed inset-0 z-50 bg-[#232023]/40 flex justify-end">
-          <div className="w-full max-w-xl bg-[#FFFDFB] h-full overflow-y-auto p-6 sm:p-8 border-l border-[#E5D9C8] space-y-6">
-            <div className="flex items-start justify-between border-b border-[#E5D9C8] pb-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex justify-end">
+          <div className="w-full max-w-xl bg-white h-full overflow-y-auto p-6 sm:p-8 border-l border-slate-200 space-y-6">
+            <div className="flex items-start justify-between border-b border-slate-200 pb-4">
               <div>
-                <h2 className="text-2xl font-display font-semibold text-[#232023]">
-                  {detailCustomer.name}
-                </h2>
-                <p className="text-xs text-[#6E6566] font-mono mt-1">
+                <h2 className="text-xl font-bold text-slate-900">{detailCustomer.name}</h2>
+                <p className="text-xs text-slate-500 font-mono mt-1">
                   {detailCustomer.phone} · {detailCustomer.email || 'No email'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailCustomer(null)}
-                className="p-2 rounded-lg text-[#6E6566] hover:bg-[#EFE7DC] cursor-pointer"
+                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-4 text-xs bg-[#FAF7F2] border border-[#E5D9C8] rounded-xl p-4">
+            <div className="grid sm:grid-cols-2 gap-4 text-xs bg-slate-50 border border-slate-200 rounded-xl p-4">
               <div>
-                <span className="text-[#6E6566] block">Address</span>
-                <span className="text-[#232023] font-medium">{detailCustomer.address || 'Not recorded'}</span>
+                <span className="text-slate-500 block">Address</span>
+                <span className="text-slate-900 font-medium">
+                  {detailCustomer.address || 'Not recorded'}
+                </span>
               </div>
               <div>
-                <span className="text-[#6E6566] block">Saved Measurement Sheets</span>
-                <span className="text-[#232023] font-mono font-medium">
-                  {measurements.filter((m) => m.customerId === detailCustomer.customerId).length} profiles
+                <span className="text-slate-500 block">Saved Measurement Sheets</span>
+                <span className="text-indigo-600 font-mono font-semibold">
+                  {
+                    data.measurements.filter((m) => m.customerId === detailCustomer.customerId)
+                      .length
+                  }{' '}
+                  profiles
                 </span>
               </div>
               <div className="sm:col-span-2">
-                <span className="text-[#6E6566] block">Atelier Notes</span>
-                <span className="text-[#232023]">{detailCustomer.notes || 'No custom notes added.'}</span>
+                <span className="text-slate-500 block">Atelier Notes</span>
+                <span className="text-slate-800">
+                  {detailCustomer.notes || 'No custom notes added.'}
+                </span>
               </div>
             </div>
 
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  const id = detailCustomer.customerId;
+                  setDetailCustomer(null);
+                  onOpenDesignStudio(id);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-orange-600 text-white rounded-lg hover:bg-orange-500 cursor-pointer"
+              >
+                <Ruler className="w-4 h-4" />
+                <span>Open Design &amp; Measurement Studio</span>
+              </button>
+            </div>
+
             <div className="space-y-3">
-              <h3 className="text-lg font-display font-semibold text-[#232023]">Order History</h3>
+              <h3 className="text-sm font-semibold text-slate-900">Order History</h3>
               {(ordersByCustomer.get(detailCustomer.customerId) || []).length === 0 ? (
-                <p className="text-xs text-[#6E6566]">No orders placed for this client yet.</p>
+                <p className="text-xs text-slate-500">No orders placed for this client yet.</p>
               ) : (
                 <div className="space-y-2.5">
                   {(ordersByCustomer.get(detailCustomer.customerId) || []).map((ord) => (
                     <div
                       key={ord.orderId}
-                      className="p-4 rounded-xl border border-[#E5D9C8] bg-[#FAF7F2] flex items-center justify-between gap-4 text-xs"
+                      className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-4 text-xs"
                     >
                       <div className="space-y-1">
-                        <div className="font-mono font-medium text-[#232023]">
+                        <div className="font-mono font-semibold text-slate-900">
                           {ord.orderNumber} · {ord.garmentCategory}
                         </div>
-                        <div className="text-[#6E6566]">
+                        <div className="text-slate-500">
                           {ord.status} · Delivery {ord.deliveryDate}
                         </div>
                       </div>
                       <div className="text-right font-mono tabular-nums">
-                        <div className="font-semibold text-[#232023]">{formatCurrency(ord.totalAmount)}</div>
-                        <div className="text-[#9E3B42]">
+                        <div className="font-semibold text-slate-900">
+                          {formatCurrency(ord.totalAmount)}
+                        </div>
+                        <div
+                          className={
+                            ord.remainingBalance > 0 ? 'text-rose-600' : 'text-emerald-700'
+                          }
+                        >
                           Bal: {formatCurrency(ord.remainingBalance)}
                         </div>
                       </div>
@@ -324,18 +356,18 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
         </div>
       )}
 
-      {/* Add/Edit Customer Modal */}
+      {/* Add/Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#232023]/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-[#FFFDFB] border border-[#E5D9C8] rounded-2xl p-6 sm:p-7 space-y-5 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#E5D9C8] pb-3">
-              <h2 className="text-2xl font-display font-semibold text-[#232023]">
-                {form.customerId ? 'Edit Customer' : 'Add New Customer'}
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h2 className="text-lg font-bold text-slate-900">
+                {form.customerId ? 'Edit Client' : 'Add New Client'}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg text-[#6E6566] hover:bg-[#EFE7DC] cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -343,68 +375,74 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
 
             <form onSubmit={handleSave} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#232023] mb-1">Full Name *</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
                 <input
                   type="text"
                   required
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  className="w-full px-3.5 py-2 text-sm bg-[#FAF7F2] border border-[#E5D9C8] rounded-lg focus:outline-none focus:border-[#B67B7E]"
+                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
                 />
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#232023] mb-1">Phone Number *</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Phone Number *
+                  </label>
                   <input
                     type="tel"
                     required
                     value={form.phone}
                     onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                    className="w-full px-3.5 py-2 text-sm bg-[#FAF7F2] border border-[#E5D9C8] rounded-lg focus:outline-none focus:border-[#B67B7E]"
+                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#232023] mb-1">Email Address</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Email Address
+                  </label>
                   <input
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                    className="w-full px-3.5 py-2 text-sm bg-[#FAF7F2] border border-[#E5D9C8] rounded-lg focus:outline-none focus:border-[#B67B7E]"
+                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#232023] mb-1">Address</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Address</label>
                 <input
                   type="text"
                   value={form.address}
                   onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                  className="w-full px-3.5 py-2 text-sm bg-[#FAF7F2] border border-[#E5D9C8] rounded-lg focus:outline-none focus:border-[#B67B7E]"
+                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#232023] mb-1">Style &amp; Fit Notes</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Style &amp; Fit Notes
+                </label>
                 <textarea
                   rows={3}
                   value={form.notes}
                   onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                  className="w-full px-3.5 py-2 text-sm bg-[#FAF7F2] border border-[#E5D9C8] rounded-lg focus:outline-none focus:border-[#B67B7E]"
+                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg"
                 />
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium bg-[#EFE7DC] text-[#232023] rounded-lg hover:bg-[#E5D9C8] cursor-pointer"
+                  className="px-4 py-2 text-xs font-medium bg-slate-100 text-slate-700 rounded-lg cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 text-sm font-medium bg-[#232023] text-[#FAF7F2] rounded-lg hover:bg-[#3A353A] disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 text-xs font-semibold bg-[#0F172A] text-white rounded-lg disabled:opacity-50 cursor-pointer"
                 >
-                  {saving ? 'Saving...' : 'Save Customer'}
+                  {saving ? 'Saving...' : 'Save Client'}
                 </button>
               </div>
             </form>
@@ -414,8 +452,8 @@ export const CustomersModule: React.FC<CustomersModuleProps> = ({
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Delete Customer"
-        message={`Are you sure you want to remove ${deleteTarget?.name || 'this customer'} from your directory?`}
+        title="Delete Client"
+        message={`Remove ${deleteTarget?.name || 'this client'} from your directory?`}
         loading={saving}
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteTarget(null)}

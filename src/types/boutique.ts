@@ -1,5 +1,25 @@
 export type UserRole = 'admin' | 'customer';
 
+export type AdminTab =
+  | 'dashboard'
+  | 'pos'
+  | 'clients'
+  | 'inventory'
+  | 'orders'
+  | 'measurements'
+  | 'fabrics'
+  | 'design-studio'
+  | 'suppliers'
+  | 'purchases'
+  | 'sales'
+  | 'expenses'
+  | 'finance'
+  | 'analytics'
+  | 'users'
+  | 'roles'
+  | 'notifications'
+  | 'settings';
+
 export const GARMENT_CATEGORIES = [
   'Dresses',
   'Kurtis',
@@ -51,11 +71,28 @@ export const PRODUCTION_STAGES = [
 ] as const;
 export type ProductionStage = (typeof PRODUCTION_STAGES)[number];
 
-export const PAYMENT_METHODS = ['Cash', 'UPI', 'Bank Transfer'] as const;
+export const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const PAYMENT_STATUSES = ['Paid', 'Partially Paid', 'Unpaid'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const EXPENSE_CATEGORIES = [
+  'Rent',
+  'Salaries',
+  'Electricity',
+  'Transport',
+  'Marketing',
+  'Maintenance',
+  'Other',
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export const BOUTIQUE_LOCATIONS = [
+  'Mumbai Flagship — Kala Ghoda',
+  'Pune Atelier — Koregaon Park',
+  'Bengaluru Studio — Indiranagar',
+] as const;
 
 export interface UserProfile {
   uid: string;
@@ -84,6 +121,7 @@ export interface Customer {
 export interface Order {
   orderId: string;
   orderNumber: string;
+  orderType?: 'Custom Stitching' | 'Ready-Made';
   customerId: string;
   customerUid: string;
   customerEmail: string;
@@ -102,7 +140,22 @@ export interface Order {
   remainingBalance: number;
   status: OrderStatus;
   assignedTailor: string;
+  location?: string;
   notes: string;
+  designSpecs?: {
+    neckDesign?: string;
+    sleeveDesign?: string;
+    frontDesign?: string;
+    sideDesign?: string;
+    lengthSpec?: string;
+    stitchingPreferences?: string;
+    finishingNotes?: string;
+    specialInstructions?: string;
+    fabricMaterial?: string;
+    fabricColor?: string;
+    fabricQuantityMeters?: number;
+    fabricPricePerMetre?: number;
+  };
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -115,6 +168,7 @@ export interface Measurement {
   customerName: string;
   label: string;
   unit: 'cm';
+  chest?: number;
   shoulder: number;
   bust: number;
   waist: number;
@@ -122,12 +176,21 @@ export interface Measurement {
   sleeveLength: number;
   armhole: number;
   neck: number;
+  wrist?: number;
   shirtLength: number;
+  garmentLength?: number;
   trouserLength: number;
   inseam: number;
   thigh: number;
   knee: number;
   ankle: number;
+  additionalMeasurements?: string;
+  neckDesign?: string;
+  sleeveDesign?: string;
+  frontDesign?: string;
+  sideDesign?: string;
+  stitchingPreferences?: string;
+  finishingNotes?: string;
   notes: string;
   recordedBy: string;
   createdAt?: unknown;
@@ -149,6 +212,19 @@ export interface Fabric {
   imageUrl: string;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface ReadyMadeProduct {
+  productId: string;
+  sku: string;
+  name: string;
+  category: GarmentCategory;
+  size: string;
+  color: string;
+  price: number;
+  stock: number;
+  imageUrl: string;
+  description: string;
 }
 
 export interface InventoryTransaction {
@@ -221,6 +297,128 @@ export interface Payment {
   notes: string;
   recordedBy: string;
   createdAt?: unknown;
+}
+
+export interface Supplier {
+  supplierId: string;
+  name: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  city: string;
+  gstNumber: string;
+  materialsSupplied: string;
+  notes: string;
+}
+
+export interface PurchaseRecord {
+  purchaseId: string;
+  purchaseNumber: string;
+  supplierId: string;
+  supplierName: string;
+  itemType: 'Fabric' | 'Ready-Made Clothing' | 'Trims & Materials';
+  itemName: string;
+  quantity: number;
+  unit: string;
+  unitCost: number;
+  totalCost: number;
+  purchaseDate: string;
+  paymentStatus: 'Paid' | 'Pending';
+  notes: string;
+}
+
+export interface SaleTransaction {
+  saleId: string;
+  saleNumber: string;
+  source: 'POS' | 'Invoice';
+  customerId: string;
+  customerName: string;
+  itemsSummary: string;
+  subtotal: number;
+  discount: number;
+  totalAmount: number;
+  paymentMethod: PaymentMethod;
+  saleDate: string;
+  location: string;
+  notes: string;
+}
+
+export interface ExpenseRecord {
+  expenseId: string;
+  expenseNumber: string;
+  category: ExpenseCategory;
+  description: string;
+  amount: number;
+  expenseDate: string;
+  paymentMethod: PaymentMethod;
+  vendor: string;
+  notes: string;
+}
+
+export interface StaffUser {
+  staffId: string;
+  name: string;
+  email: string;
+  phone: string;
+  roleName: 'Admin' | 'Manager' | 'Tailor' | 'Sales Staff';
+  location: string;
+  status: 'Active' | 'Inactive';
+  responsibilities: string;
+}
+
+export interface RolePermission {
+  roleId: string;
+  roleName: 'Admin' | 'Manager' | 'Tailor' | 'Sales Staff';
+  description: string;
+  permissions: {
+    dashboard: boolean;
+    pos: boolean;
+    clients: boolean;
+    inventory: boolean;
+    orders: boolean;
+    suppliers: boolean;
+    purchases: boolean;
+    sales: boolean;
+    expenses: boolean;
+    finance: boolean;
+    analytics: boolean;
+    users: boolean;
+    roles: boolean;
+    settings: boolean;
+  };
+}
+
+export interface BoutiqueSettings {
+  boutiqueName: string;
+  tagline: string;
+  gstin: string;
+  phone: string;
+  email: string;
+  address: string;
+  currencySymbol: string;
+  invoicePrefix: string;
+  taxRatePercent: number;
+  activeLocation: string;
+  invoiceFooterNote: string;
+}
+
+export interface DemoStoreState {
+  customers: Customer[];
+  orders: Order[];
+  measurements: Measurement[];
+  fabrics: Fabric[];
+  products: ReadyMadeProduct[];
+  inventoryTransactions: InventoryTransaction[];
+  productionUpdates: ProductionUpdate[];
+  invoices: Invoice[];
+  payments: Payment[];
+  suppliers: Supplier[];
+  purchases: PurchaseRecord[];
+  sales: SaleTransaction[];
+  expenses: ExpenseRecord[];
+  staffUsers: StaffUser[];
+  roles: RolePermission[];
+  settings: BoutiqueSettings;
 }
 
 export const FIELD_LIMITS = {

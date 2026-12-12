@@ -5,47 +5,56 @@ export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(Math.round(amount || 0));
+}
+
+export function formatCurrencyExact(amount: number): string {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount);
+  }).format(amount || 0);
 }
 
 export function downloadInvoicePdf(invoice: Invoice, relatedPayments: Payment[] = []): void {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  // Header band
-  doc.setFillColor(247, 230, 232); // soft blush
+  // Dark Navy Header Band
+  doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, pageWidth, 108, 'F');
 
-  doc.setTextColor(35, 32, 35); // charcoal
-  doc.setFont('times', 'bold');
-  doc.setFontSize(26);
-  doc.text('BoutiqueEase', 44, 52);
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(22);
+  doc.text('BoutiqueEase', 44, 50);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.setTextColor(110, 101, 102);
-  doc.text('Bespoke Atelier & Tailoring Management', 44, 72);
+  doc.setTextColor(203, 213, 225);
+  doc.text('Bespoke Tailoring & Fashion Retail ERP', 44, 70);
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.setTextColor(35, 32, 35);
-  doc.text('INVOICE', pageWidth - 44, 48, { align: 'right' });
+  doc.setFontSize(15);
+  doc.setTextColor(255, 255, 255);
+  doc.text('TAX INVOICE', pageWidth - 44, 46, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text(invoice.invoiceNumber, pageWidth - 44, 66, { align: 'right' });
-  doc.text(`Status: ${invoice.paymentStatus}`, pageWidth - 44, 82, { align: 'right' });
+  doc.text(invoice.invoiceNumber, pageWidth - 44, 64, { align: 'right' });
+  doc.text(`Status: ${invoice.paymentStatus}`, pageWidth - 44, 80, { align: 'right' });
 
   // Client & Order Summary
   let y = 144;
-  doc.setTextColor(110, 101, 102);
+  doc.setTextColor(100, 116, 139);
   doc.setFontSize(9);
   doc.text('BILLED TO', 44, y);
   doc.text('ORDER DETAILS', 320, y);
 
   y += 18;
-  doc.setTextColor(35, 32, 35);
+  doc.setTextColor(15, 23, 42);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.text(invoice.customerName, 44, y);
@@ -54,7 +63,7 @@ export function downloadInvoicePdf(invoice: Invoice, relatedPayments: Payment[] 
   y += 16;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text(invoice.customerContact || invoice.customerEmail || 'Atelier Client', 44, y);
+  doc.text(invoice.customerContact || invoice.customerEmail || 'Walk-in Client', 44, y);
   doc.text(`Category: ${invoice.garmentCategory || 'Custom Garment'}`, 320, y);
 
   if (invoice.dueDate) {
@@ -64,21 +73,22 @@ export function downloadInvoicePdf(invoice: Invoice, relatedPayments: Payment[] 
 
   // Table header
   y += 38;
-  doc.setFillColor(239, 231, 220); // beige
+  doc.setFillColor(241, 245, 249);
   doc.rect(44, y, pageWidth - 88, 28, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
+  doc.setTextColor(15, 23, 42);
   doc.text('Description', 56, y + 18);
   doc.text('Amount (INR)', pageWidth - 56, y + 18, { align: 'right' });
 
   // Line items
   y += 46;
   doc.setFont('helvetica', 'normal');
-  doc.text(`${invoice.garmentCategory || 'Bespoke Garment'} — Order ${invoice.orderNumber}`, 56, y);
+  doc.text(`${invoice.garmentCategory || 'Bespoke Garment'} — ${invoice.orderNumber}`, 56, y);
   doc.text(invoice.totalAmount.toFixed(2), pageWidth - 56, y, { align: 'right' });
 
   y += 14;
-  doc.setDrawColor(229, 217, 200);
+  doc.setDrawColor(226, 232, 240);
   doc.line(44, y, pageWidth - 44, y);
 
   // Totals
@@ -91,7 +101,7 @@ export function downloadInvoicePdf(invoice: Invoice, relatedPayments: Payment[] 
   doc.text(`INR ${invoice.amountPaid.toFixed(2)}`, pageWidth - 56, y, { align: 'right' });
 
   y += 24;
-  doc.setFillColor(247, 230, 232);
+  doc.setFillColor(255, 247, 237);
   doc.rect(330, y - 15, pageWidth - 374, 26, 'F');
   doc.setFont('helvetica', 'bold');
   doc.text('Remaining Balance', 340, y + 2);
@@ -122,7 +132,7 @@ export function downloadInvoicePdf(invoice: Invoice, relatedPayments: Payment[] 
     y += 30;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
-    doc.text('Atelier Notes', 44, y);
+    doc.text('Notes', 44, y);
     y += 15;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
@@ -131,8 +141,8 @@ export function downloadInvoicePdf(invoice: Invoice, relatedPayments: Payment[] 
   }
 
   doc.setFontSize(9);
-  doc.setTextColor(110, 101, 102);
-  doc.text('Thank you for trusting BoutiqueEase with your bespoke wardrobe.', pageWidth / 2, 795, {
+  doc.setTextColor(100, 116, 139);
+  doc.text('Thank you for choosing BoutiqueEase.', pageWidth / 2, 795, {
     align: 'center',
   });
 

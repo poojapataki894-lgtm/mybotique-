@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MissingFirebaseConfigScreen } from './components/FirebaseSetupGuide';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { ErpDataProvider } from './contexts/ErpDataContext';
 import { isFirebaseConfigured } from './lib/firebase';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { AuthPage } from './pages/AuthPage';
@@ -19,10 +20,10 @@ function AppRouter() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
         <div className="text-center space-y-3">
-          <div className="w-8 h-8 border-2 border-[#B67B7E] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-medium text-[#6E6566]">Loading BoutiqueEase...</p>
+          <div className="w-8 h-8 border-2 border-[#0F172A] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-medium text-slate-600">Loading BoutiqueEase ERP...</p>
         </div>
       </div>
     );
@@ -54,7 +55,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <AppRouter />
+        <ErpDataProvider>
+          <AppRouter />
+        </ErpDataProvider>
       </AuthProvider>
     </ErrorBoundary>
   );
