@@ -1,0 +1,482 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidReqString(data, field, minLen, maxLen) {
+      return field in data && data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen;
+    }
+
+    function isValidOptNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // Bootstrapped Admin Email (update this email if transferring ownership)
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail() && request.auth.token.email == 'poojapataki894@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'poojapataki894@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isRecordOwner(data) {
+      return isSignedIn() && (
+        ('customerUid' in data && data.customerUid is string && data.customerUid != '' && data.customerUid == request.auth.uid) ||
+        (isVerifiedEmail() && 'customerEmail' in data && data.customerEmail is string && data.customerEmail != '' && data.customerEmail == request.auth.token.email)
+      );
+    }
+
+    function customerExists(customerId) {
+      return exists(/databases/$(database)/documents/customers/$(customerId)) ||
+        existsAfter(/databases/$(database)/documents/customers/$(customerId));
+    }
+
+    function orderExists(orderId) {
+      return exists(/databases/$(database)/documents/orders/$(orderId)) ||
+        existsAfter(/databases/$(database)/documents/orders/$(orderId));
+    }
+
+    function fabricExists(fabricId) {
+      return exists(/databases/$(database)/documents/fabrics/$(fabricId)) ||
+        existsAfter(/databases/$(database)/documents/fabrics/$(fabricId));
+    }
+
+    function invoiceExists(invoiceId) {
+      return exists(/databases/$(database)/documents/invoices/$(invoiceId)) ||
+        existsAfter(/databases/$(database)/documents/invoices/$(invoiceId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'customerId', 'phone', 'address', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isValidReqString(data, 'email', 3, 160) &&
+        isValidReqString(data, 'displayName', 1, 120) &&
+        data.role in ['admin', 'customer'] &&
+        isValidOptString(data, 'customerId', 128) &&
+        isValidOptString(data, 'phone', 32) &&
+        isValidOptString(data, 'address', 300) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['customerId', 'name', 'email', 'phone', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['customerId', 'customerUid', 'name', 'email', 'phone', 'address', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.customerId) &&
+        isValidOptString(data, 'customerUid', 128) &&
+        isValidReqString(data, 'name', 1, 120) &&
+        isValidReqString(data, 'email', 0, 160) &&
+        isValidReqString(data, 'phone', 3, 32) &&
+        isValidOptString(data, 'address', 300) &&
+        isValidOptString(data, 'notes', 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderId', 'orderNumber', 'customerId', 'customerName', 'customerContact',
+          'garmentCategory', 'quantity', 'orderDate', 'deliveryDate',
+          'totalAmount', 'amountPaid', 'remainingBalance', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'orderNumber', 'customerId', 'customerUid', 'customerEmail',
+          'customerName', 'customerContact', 'garmentCategory', 'description',
+          'fabricId', 'fabricName', 'quantity', 'orderDate', 'trialDate', 'deliveryDate',
+          'totalAmount', 'amountPaid', 'remainingBalance', 'status', 'assignedTailor',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.orderId) &&
+        isValidReqString(data, 'orderNumber', 1, 40) &&
+        isValidId(data.customerId) &&
+        isValidOptString(data, 'customerUid', 128) &&
+        isValidOptString(data, 'customerEmail', 160) &&
+        isValidReqString(data, 'customerName', 1, 120) &&
+        isValidReqString(data, 'customerContact', 1, 80) &&
+        data.garmentCategory in ['Dresses', 'Kurtis', 'Sarees', 'Blouses', 'Shirts', 'Trousers', 'Skirts', 'Suits', 'Custom outfits'] &&
+        isValidOptString(data, 'description', 1200) &&
+        isValidOptString(data, 'fabricId', 128) &&
+        isValidOptString(data, 'fabricName', 120) &&
+        data.quantity is number && data.quantity >= 1 && data.quantity <= 1000 &&
+        isValidReqString(data, 'orderDate', 4, 32) &&
+        isValidOptString(data, 'trialDate', 32) &&
+        isValidReqString(data, 'deliveryDate', 4, 32) &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000 &&
+        data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 10000000 &&
+        data.remainingBalance is number && data.remainingBalance >= 0 && data.remainingBalance <= 10000000 &&
+        data.status in [
+          'Order Received', 'Fabric Selected', 'Cutting', 'Stitching',
+          'Trial', 'Alteration', 'Ready for Delivery', 'Delivered'
+        ] &&
+        isValidOptString(data, 'assignedTailor', 120) &&
+        isValidOptString(data, 'notes', 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMeasurement(data) {
+      return data.keys().hasAll(['measurementId', 'customerId', 'customerName', 'label', 'unit', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'measurementId', 'customerId', 'customerUid', 'customerEmail', 'customerName',
+          'label', 'unit', 'shoulder', 'bust', 'waist', 'hip', 'sleeveLength', 'armhole',
+          'neck', 'shirtLength', 'trouserLength', 'inseam', 'thigh', 'knee', 'ankle',
+          'notes', 'recordedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.measurementId) &&
+        isValidId(data.customerId) &&
+        isValidOptString(data, 'customerUid', 128) &&
+        isValidOptString(data, 'customerEmail', 160) &&
+        isValidReqString(data, 'customerName', 1, 120) &&
+        isValidReqString(data, 'label', 1, 100) &&
+        data.unit == 'cm' &&
+        isValidOptNumber(data, 'shoulder', 0, 300) &&
+        isValidOptNumber(data, 'bust', 0, 300) &&
+        isValidOptNumber(data, 'waist', 0, 300) &&
+        isValidOptNumber(data, 'hip', 0, 300) &&
+        isValidOptNumber(data, 'sleeveLength', 0, 300) &&
+        isValidOptNumber(data, 'armhole', 0, 300) &&
+        isValidOptNumber(data, 'neck', 0, 300) &&
+        isValidOptNumber(data, 'shirtLength', 0, 300) &&
+        isValidOptNumber(data, 'trouserLength', 0, 300) &&
+        isValidOptNumber(data, 'inseam', 0, 300) &&
+        isValidOptNumber(data, 'thigh', 0, 300) &&
+        isValidOptNumber(data, 'knee', 0, 300) &&
+        isValidOptNumber(data, 'ankle', 0, 300) &&
+        isValidOptString(data, 'notes', 800) &&
+        isValidOptString(data, 'recordedBy', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFabric(data) {
+      return data.keys().hasAll([
+          'fabricId', 'fabricCode', 'name', 'category', 'color',
+          'availableQuantity', 'unit', 'purchasePrice', 'minStockLevel', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fabricId', 'fabricCode', 'name', 'category', 'color', 'materialType',
+          'availableQuantity', 'unit', 'purchasePrice', 'supplierName', 'minStockLevel',
+          'imageUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.fabricId) &&
+        isValidReqString(data, 'fabricCode', 1, 40) &&
+        isValidReqString(data, 'name', 1, 120) &&
+        data.category in ['Cotton', 'Silk', 'Georgette', 'Chiffon', 'Linen', 'Velvet', 'Denim', 'Polyester', 'Other'] &&
+        isValidReqString(data, 'color', 1, 60) &&
+        isValidOptString(data, 'materialType', 80) &&
+        data.availableQuantity is number && data.availableQuantity >= 0 && data.availableQuantity <= 1000000 &&
+        isValidReqString(data, 'unit', 1, 24) &&
+        data.purchasePrice is number && data.purchasePrice >= 0 && data.purchasePrice <= 10000000 &&
+        isValidOptString(data, 'supplierName', 120) &&
+        data.minStockLevel is number && data.minStockLevel >= 0 && data.minStockLevel <= 100000 &&
+        isValidOptString(data, 'imageUrl', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryTransaction(data) {
+      return data.keys().hasAll(['transactionId', 'fabricId', 'fabricName', 'type', 'quantityDelta', 'previousStock', 'newStock', 'createdAt']) &&
+        data.keys().hasOnly(['transactionId', 'fabricId', 'fabricName', 'orderId', 'type', 'quantityDelta', 'previousStock', 'newStock', 'notes', 'recordedBy', 'createdAt']) &&
+        isValidId(data.transactionId) &&
+        isValidId(data.fabricId) &&
+        isValidReqString(data, 'fabricName', 1, 120) &&
+        isValidOptString(data, 'orderId', 128) &&
+        data.type in ['restock', 'usage', 'adjustment'] &&
+        data.quantityDelta is number && data.quantityDelta >= -1000000 && data.quantityDelta <= 1000000 &&
+        data.previousStock is number && data.previousStock >= 0 &&
+        data.newStock is number && data.newStock >= 0 &&
+        isValidOptString(data, 'notes', 400) &&
+        isValidOptString(data, 'recordedBy', 120) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidProductionUpdate(data) {
+      return data.keys().hasAll(['productionId', 'orderId', 'orderNumber', 'customerId', 'customerName', 'stage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'productionId', 'orderId', 'orderNumber', 'customerId', 'customerUid',
+          'customerEmail', 'customerName', 'stage', 'assignedTailor', 'startDate',
+          'expectedCompletionDate', 'notes', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.productionId) &&
+        isValidId(data.orderId) &&
+        isValidReqString(data, 'orderNumber', 1, 40) &&
+        isValidId(data.customerId) &&
+        isValidOptString(data, 'customerUid', 128) &&
+        isValidOptString(data, 'customerEmail', 160) &&
+        isValidReqString(data, 'customerName', 1, 120) &&
+        data.stage in [
+          'Design confirmation', 'Fabric selection', 'Cutting', 'Stitching',
+          'Trial', 'Alteration', 'Finishing', 'Final quality check', 'Delivery'
+        ] &&
+        isValidOptString(data, 'assignedTailor', 120) &&
+        isValidOptString(data, 'startDate', 32) &&
+        isValidOptString(data, 'expectedCompletionDate', 32) &&
+        isValidOptString(data, 'notes', 800) &&
+        isValidOptString(data, 'updatedBy', 120) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+          'invoiceId', 'invoiceNumber', 'orderId', 'orderNumber', 'customerId',
+          'customerName', 'totalAmount', 'amountPaid', 'remainingBalance', 'paymentStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'invoiceId', 'invoiceNumber', 'orderId', 'orderNumber', 'customerId',
+          'customerUid', 'customerEmail', 'customerName', 'customerContact',
+          'garmentCategory', 'totalAmount', 'amountPaid', 'remainingBalance',
+          'paymentStatus', 'dueDate', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.invoiceId) &&
+        isValidReqString(data, 'invoiceNumber', 1, 40) &&
+        isValidId(data.orderId) &&
+        isValidReqString(data, 'orderNumber', 1, 40) &&
+        isValidId(data.customerId) &&
+        isValidOptString(data, 'customerUid', 128) &&
+        isValidOptString(data, 'customerEmail', 160) &&
+        isValidReqString(data, 'customerName', 1, 120) &&
+        isValidOptString(data, 'customerContact', 80) &&
+        isValidOptString(data, 'garmentCategory', 60) &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000 &&
+        data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 10000000 &&
+        data.remainingBalance is number && data.remainingBalance >= 0 && data.remainingBalance <= 10000000 &&
+        data.paymentStatus in ['Paid', 'Partially Paid', 'Unpaid'] &&
+        isValidOptString(data, 'dueDate', 32) &&
+        isValidOptString(data, 'notes', 600) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'paymentId', 'invoiceId', 'invoiceNumber', 'orderId', 'customerId',
+          'customerName', 'amount', 'method', 'paymentDate', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'paymentId', 'invoiceId', 'invoiceNumber', 'orderId', 'orderNumber',
+          'customerId', 'customerUid', 'customerEmail', 'customerName',
+          'amount', 'method', 'reference', 'paymentDate', 'notes', 'recordedBy', 'createdAt'
+        ]) &&
+        isValidId(data.paymentId) &&
+        isValidId(data.invoiceId) &&
+        isValidReqString(data, 'invoiceNumber', 1, 40) &&
+        isValidId(data.orderId) &&
+        isValidOptString(data, 'orderNumber', 40) &&
+        isValidId(data.customerId) &&
+        isValidOptString(data, 'customerUid', 128) &&
+        isValidOptString(data, 'customerEmail', 160) &&
+        isValidReqString(data, 'customerName', 1, 120) &&
+        data.amount is number && data.amount > 0 && data.amount <= 10000000 &&
+        data.method in ['Cash', 'UPI', 'Bank Transfer'] &&
+        isValidOptString(data, 'reference', 120) &&
+        isValidReqString(data, 'paymentDate', 4, 32) &&
+        isValidOptString(data, 'notes', 400) &&
+        isValidOptString(data, 'recordedBy', 120) &&
+        data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Match Blocks
+    // -------------------------------------------------------------------------
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'customer' || (incoming().role == 'admin' && isBootstrappedAdmin()));
+      allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'address', 'customerId', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && (
+        isAdmin() ||
+        (isSignedIn() && 'customerUid' in existing() && existing().customerUid == request.auth.uid) ||
+        (isVerifiedEmail() && existing().email != '' && existing().email == request.auth.token.email)
+      );
+      allow list: if isAdmin() ||
+        (isSignedIn() && 'customerUid' in existing() && existing().customerUid == request.auth.uid) ||
+        (isVerifiedEmail() && existing().email != '' && existing().email == request.auth.token.email);
+      allow create: if isSignedIn() && isValidId(customerId) && isValidCustomer(incoming()) &&
+        incoming().customerId == customerId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            customerId == request.auth.uid &&
+            incoming().customerUid == request.auth.uid &&
+            (!('notes' in incoming()) || incoming().notes == '')
+          )
+        );
+      allow update: if isSignedIn() && isValidId(customerId) && isValidCustomer(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            'customerUid' in existing() &&
+            existing().customerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'phone', 'address', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(customerId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || isRecordOwner(existing()));
+      allow list: if isAdmin() || isRecordOwner(existing());
+      allow create: if isAdmin() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().orderId == orderId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        customerExists(incoming().customerId);
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().orderId == existing().orderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /measurements/{measurementId} {
+      allow get: if isValidId(measurementId) && (isAdmin() || isRecordOwner(existing()));
+      allow list: if isAdmin() || isRecordOwner(existing());
+      allow create: if isAdmin() && isValidId(measurementId) && isValidMeasurement(incoming()) &&
+        incoming().measurementId == measurementId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        customerExists(incoming().customerId);
+      allow update: if isAdmin() && isValidId(measurementId) && isValidMeasurement(incoming()) &&
+        incoming().measurementId == existing().measurementId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(measurementId);
+    }
+
+    match /fabrics/{fabricId} {
+      allow get: if isAdmin() && isValidId(fabricId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(fabricId) && isValidFabric(incoming()) &&
+        incoming().fabricId == fabricId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(fabricId) && isValidFabric(incoming()) &&
+        incoming().fabricId == existing().fabricId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(fabricId);
+    }
+
+    match /inventoryTransactions/{transactionId} {
+      allow get: if isAdmin() && isValidId(transactionId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(transactionId) && isValidInventoryTransaction(incoming()) &&
+        incoming().transactionId == transactionId &&
+        incoming().createdAt == request.time &&
+        fabricExists(incoming().fabricId);
+      allow update, delete: if false;
+    }
+
+    match /productionUpdates/{productionId} {
+      allow get: if isValidId(productionId) && (isAdmin() || isRecordOwner(existing()));
+      allow list: if isAdmin() || isRecordOwner(existing());
+      allow create: if isAdmin() && isValidId(productionId) && isValidProductionUpdate(incoming()) &&
+        incoming().productionId == productionId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        orderExists(incoming().orderId);
+      allow update: if isAdmin() && isValidId(productionId) && isValidProductionUpdate(incoming()) &&
+        incoming().productionId == existing().productionId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productionId);
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && (isAdmin() || isRecordOwner(existing()));
+      allow list: if isAdmin() || isRecordOwner(existing());
+      allow create: if isAdmin() && isValidId(invoiceId) && isValidInvoice(incoming()) &&
+        incoming().invoiceId == invoiceId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        orderExists(incoming().orderId);
+      allow update: if isAdmin() && isValidId(invoiceId) && isValidInvoice(incoming()) &&
+        incoming().invoiceId == existing().invoiceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(invoiceId);
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || isRecordOwner(existing()));
+      allow list: if isAdmin() || isRecordOwner(existing());
+      allow create: if isAdmin() && isValidId(paymentId) && isValidPayment(incoming()) &&
+        incoming().paymentId == paymentId &&
+        incoming().createdAt == request.time &&
+        invoiceExists(incoming().invoiceId) &&
+        orderExists(incoming().orderId);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+  }
+}

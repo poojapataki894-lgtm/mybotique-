@@ -1,0 +1,354 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated platform user profile with role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "customer"] },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Boutique client profile and contact record.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "name", "email", "phone", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Bespoke garment order with pricing, timeline, and stitching stage.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerContact": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "garmentCategory": {
+          "type": "string",
+          "enum": ["Dresses", "Kurtis", "Sarees", "Blouses", "Shirts", "Trousers", "Skirts", "Suits", "Custom outfits"]
+        },
+        "description": { "type": "string", "maxLength": 1200 },
+        "fabricId": { "type": "string", "maxLength": 128 },
+        "fabricName": { "type": "string", "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "orderDate": { "type": "string", "maxLength": 32 },
+        "trialDate": { "type": "string", "maxLength": 32 },
+        "deliveryDate": { "type": "string", "maxLength": 32 },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Order Received",
+            "Fabric Selected",
+            "Cutting",
+            "Stitching",
+            "Trial",
+            "Alteration",
+            "Ready for Delivery",
+            "Delivered"
+          ]
+        },
+        "assignedTailor": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderId",
+        "orderNumber",
+        "customerId",
+        "customerName",
+        "customerContact",
+        "garmentCategory",
+        "quantity",
+        "orderDate",
+        "deliveryDate",
+        "totalAmount",
+        "amountPaid",
+        "remainingBalance",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Measurement": {
+      "title": "Measurement",
+      "description": "Body measurements in centimetres linked to a customer.",
+      "type": "object",
+      "properties": {
+        "measurementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "unit": { "type": "string", "enum": ["cm"] },
+        "shoulder": { "type": "number" },
+        "bust": { "type": "number" },
+        "waist": { "type": "number" },
+        "hip": { "type": "number" },
+        "sleeveLength": { "type": "number" },
+        "armhole": { "type": "number" },
+        "neck": { "type": "number" },
+        "shirtLength": { "type": "number" },
+        "trouserLength": { "type": "number" },
+        "inseam": { "type": "number" },
+        "thigh": { "type": "number" },
+        "knee": { "type": "number" },
+        "ankle": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 800 },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["measurementId", "customerId", "customerName", "label", "unit", "createdAt", "updatedAt"]
+    },
+    "Fabric": {
+      "title": "Fabric",
+      "description": "Textile stock item with minimum stock threshold and supplier info.",
+      "type": "object",
+      "properties": {
+        "fabricId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fabricCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": {
+          "type": "string",
+          "enum": ["Cotton", "Silk", "Georgette", "Chiffon", "Linen", "Velvet", "Denim", "Polyester", "Other"]
+        },
+        "color": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "materialType": { "type": "string", "maxLength": 80 },
+        "availableQuantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 24 },
+        "purchasePrice": { "type": "number" },
+        "supplierName": { "type": "string", "maxLength": 120 },
+        "minStockLevel": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fabricId",
+        "fabricCode",
+        "name",
+        "category",
+        "color",
+        "availableQuantity",
+        "unit",
+        "purchasePrice",
+        "minStockLevel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InventoryTransaction": {
+      "title": "InventoryTransaction",
+      "description": "Audit log of fabric stock restocks, order usage, and adjustments.",
+      "type": "object",
+      "properties": {
+        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fabricId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fabricName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["restock", "usage", "adjustment"] },
+        "quantityDelta": { "type": "number" },
+        "previousStock": { "type": "number" },
+        "newStock": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "transactionId",
+        "fabricId",
+        "fabricName",
+        "type",
+        "quantityDelta",
+        "previousStock",
+        "newStock",
+        "createdAt"
+      ]
+    },
+    "ProductionUpdate": {
+      "title": "ProductionUpdate",
+      "description": "Stitching and atelier production stage log for an order.",
+      "type": "object",
+      "properties": {
+        "productionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "Design confirmation",
+            "Fabric selection",
+            "Cutting",
+            "Stitching",
+            "Trial",
+            "Alteration",
+            "Finishing",
+            "Final quality check",
+            "Delivery"
+          ]
+        },
+        "assignedTailor": { "type": "string", "maxLength": 120 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "expectedCompletionDate": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 800 },
+        "updatedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "productionId",
+        "orderId",
+        "orderNumber",
+        "customerId",
+        "customerName",
+        "stage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Customer invoice linked to an order with calculated remaining balance.",
+      "type": "object",
+      "properties": {
+        "invoiceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerContact": { "type": "string", "maxLength": 80 },
+        "garmentCategory": { "type": "string", "maxLength": 60 },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Paid", "Partially Paid", "Unpaid"] },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "invoiceId",
+        "invoiceNumber",
+        "orderId",
+        "orderNumber",
+        "customerId",
+        "customerName",
+        "totalAmount",
+        "amountPaid",
+        "remainingBalance",
+        "paymentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Manual cash, UPI, or bank transfer payment record against an invoice.",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["Cash", "UPI", "Bank Transfer"] },
+        "reference": { "type": "string", "maxLength": 120 },
+        "paymentDate": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "paymentId",
+        "invoiceId",
+        "invoiceNumber",
+        "orderId",
+        "customerId",
+        "customerName",
+        "amount",
+        "method",
+        "paymentDate",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Authenticated user profile documents."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Boutique customer directory and contact records."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer garment orders and status progression."
+    },
+    "/measurements/{measurementId}": {
+      "schema": { "$ref": "#/entities/Measurement" },
+      "description": "Customer body measurements in centimetres."
+    },
+    "/fabrics/{fabricId}": {
+      "schema": { "$ref": "#/entities/Fabric" },
+      "description": "Fabric stock and inventory catalog."
+    },
+    "/inventoryTransactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/InventoryTransaction" },
+      "description": "Stock movement audit logs for fabrics."
+    },
+    "/productionUpdates/{productionId}": {
+      "schema": { "$ref": "#/entities/ProductionUpdate" },
+      "description": "Tailor assignment and stitching milestone logs."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Invoices tied to garment orders."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Manual payment receipts (Cash, UPI, Bank Transfer)."
+    }
+  }
+}

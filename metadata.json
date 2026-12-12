@@ -1,0 +1,8 @@
+{
+  "name": "BoutiqueEase",
+  "description": "Complete fashion boutique management system for customer profiles, bespoke orders, measurements, fabric inventory, production tracking, invoicing, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
